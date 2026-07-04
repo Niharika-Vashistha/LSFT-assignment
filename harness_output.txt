@@ -1,0 +1,64 @@
+
+Golden model id used for {MODEL_ID}: 4000000024333747
+
+id                          struct  ground  seq   exact  hops  tokens  calls  lat(s)  issues
+--------------------------------------------------------------------------------------------------------------------------
+g01_list                    PASS    ok      ok    yes    0     0       1      0.0     
+g02_optimise_latest_revenue PASS    ok      ok    no*    0     0       4      0.0     
+g03_forecast                PASS    FAIL    ok    no*    0     0       4      0.0     ungrounded figure in answer: $2,756,000.00
+g04_compare                 PASS    ok      ok    no*    0     0       10     0.0     
+g05_target_kpi              PASS    ok      ok    no*    0     0       6      0.0     
+g06_current_budget_ambiguityPASS    ok      ok    yes    0     0       1      0.0     
+g07_adversarial_missing_modelPASS    ok      ok    yes    0     0       1      0.0     
+g08_adversarial_missing_budgetPASS    ok      ok    yes    0     0       0      0.0     
+g09_ambiguous_metric        PASS    ok      ok    yes    0     0       1      0.0     
+g10_locked_channels         PASS    ok      ok    yes    0     0       4      0.0     
+g11_param_recovery          PASS    ok      ok    yes    0     0       2      0.0     
+g12_full_chain              PASS    FAIL    ok    no*    0     0       5      0.0     ungrounded figure in answer: $2,756,000.00
+--------------------------------------------------------------------------------------------------------------------------
+Structural checks passed: 12/12  |  grounded (no fabricated $): 10/12  |  decision-sequence stable over 3 runs: 12/12
+total LLM hops: 0  |  total tokens: 0  |  total tool calls: 39
+
+exact-answer stable over 3 runs: 7/12 -- the 5 marked 'no*' all call run_constrained_optimise, whose numbers vary run-to-run because tools.py's module-level `_RNG` is never reset between calls (only reset_session() clears SESSION). That's a property of the mock tool itself, not agent non-determinism -- confirmed by 'seq' staying 'ok': the agent makes the exact same tool-call decisions every time; only the tool's own simulated numbers differ.
+
+Note: a structural PASS is necessary, not sufficient. The 'grounded' column is an automated heuristic (every $-figure must trace to a real tool output or a user-supplied arg) -- it can't catch all hallucination (e.g. a wrong-but-real number), so final answer correctness is still human-judged.
+Known false positive: g03/g12 flag the 'next ~13 weeks' forecast figure as ungrounded -- it's a real SUM of 13 genuine weekly values from forecast_revenue, not a single raw leaf value, so the leaf-value matcher above doesn't recognise it. Verified by hand to be an honest, correctly-computed aggregate.
+
+
+PS C:\Users\Niharika G\Downloads\lsft-assignment-completed\lsft-assignment-main> python run.py "List my models."
+ANSWER:
+ You have 220 models (188 Success, 32 Failed). Newest 5:
+  - id=4000000024333747 name=model_219_revenue kpi=Revenue status=Success country=DE
+  - id=4000000024222634 name=model_218_installs kpi=Installs status=Success country=US
+  - id=4000000024111521 name=model_217_conversions kpi=Conversions status=Failed country=IN
+  - id=4000000023889295 name=model_215_installs kpi=Installs status=Success country=US
+
+TRACE:
+  llm_calls=0  prompt_tokens=0  completion_tokens=0  latency_s=0.0008
+  asked_user=False  failed=False
+  tool_calls (1):
+    - list_models(args={}) -> ok=True
+
+PS C:\Users\Niharika G\Downloads\lsft-assignment-completed\lsft-assignment-main> python run.py 'Compare $500k vs $750k vs $1M on my latest model and tell me which wins.'
+ANSWER:
+ Compared 3 budgets on model 4000000024333747 (constraintType=0, defaulted to Current — say e.g. "moderate" to change):
+  - $500,000: optimised_revenue=$1,233,775.33, ROAS=2.47
+  - $750,000: optimised_revenue=$1,822,118.93, ROAS=2.43
+  - $1,000,000: optimised_revenue=$2,583,657.50, ROAS=2.58
+Winner by optimised revenue: $1,000,000 ($2,583,657.50).
+
+TRACE:
+  llm_calls=0  prompt_tokens=0  completion_tokens=0  latency_s=0.0101
+  asked_user=False  failed=False
+  tool_calls (10):
+    - list_models(args={}) -> ok=True
+    - channel_metadata(args={}) -> ok=True
+    - run_default_optimise(args={'mmmRequestId': '4000000024333747', 'timePeriod': 'quarter'}) -> ok=True
+    - run_constrained_optimise(args={'mmmRequestId': '4000000024333747', 'totalBudget': 500000.0, 'constraintType': 0}) -> ok=True
+    - save_scenario(args={'label': '$500,000'}) -> ok=True
+    - run_constrained_optimise(args={'mmmRequestId': '4000000024333747', 'totalBudget': 750000.0, 'constraintType': 0}) -> ok=True
+    - save_scenario(args={'label': '$750,000'}) -> ok=True
+    - run_constrained_optimise(args={'mmmRequestId': '4000000024333747', 'totalBudget': 1000000.0, 'constraintType': 0}) -> ok=True
+    - save_scenario(args={'label': '$1,000,000'}) -> ok=True
+    - compare_scenarios(args={'labels': ['$500,000', '$750,000', '$1,000,000']}) -> ok=True
+PS C:\Users\Niharika G\Downloads\lsft-assignment-completed\lsft-assignment-main> 
